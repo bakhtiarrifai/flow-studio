@@ -446,7 +446,10 @@ export class Studio {
     const board = readBoard(dir);
     if (!board) throw new Error(`No storyboard for "${project}". Save one with flow_storyboard first.`);
     const style = (text) => (board.style && !text.includes(board.style) ? `${text.trim().replace(/[.\s]*$/, ".")} ${board.style}` : text);
-    const asRef = (r) => (/[/\\]|\.(jpe?g|png|webp)$/i.test(r) ? inFilm(dir, r) : (castImage(board, r) ?? `asset:${r.replace(/^asset:/, "")}`));
+    const asRef = (r) => {
+      const file = /[/\\]|\.(jpe?g|png|webp)$/i.test(r) ? r : castImage(board, r);
+      return file ? inFilm(dir, file) : `asset:${r.replace(/^asset:/, "")}`;
+    };
     const todo = (board.scenes ?? []).filter((s) => (!only || only.includes(s.number)) && !sceneState(dir, s).done).sort((a, b) => a.number - b.number);
     if (!todo.length) return { queued: [], note: "Every scene asked for already has a clip. Nothing was queued." };
 
