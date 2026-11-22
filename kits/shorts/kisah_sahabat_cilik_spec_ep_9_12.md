@@ -8,10 +8,10 @@
 
 | \# | Episode ID | Tokoh (Usia) | Judul Cover (EN) | Nilai Inti | Sumber Sahih | 
 | ----- | ----- | ----- | ----- | ----- | ----- | 
-| 09 | `ep09_umar_salamah` | Umar bin Abi Salamah (9 thn) | The Polite Table Manners | Adab makan & tangan kanan | *Shahih al-Bukhari* no. 5376; *Shahih Muslim* no. 2022 | 
-| 10 | `ep10_ummu_khalid` | Ummu Khalid binti Khalid (7 thn) | The Pretty Striped Cloak | Syukur & mendoakan pemberi hadiah | *Shahih al-Bukhari* no. 5823, 5845 | 
-| 11 | `ep11_ibn_umar` | Abdullah bin Umar (12 thn) | The Secret of the Palm Tree | Ilmu & menghormati orang tua | *Shahih al-Bukhari* no. 61, 4698; *Shahih Muslim* no. 2811 | 
-| 12 | `ep12_zaid_arqam` | Zaid bin Arqam (12 thn) | The Boy Who Spoke the Truth | Kejujuran meski belum dipercaya | *Shahih al-Bukhari* no. 4900, 4901 | 
+| 09 | `ep09_umar_salamah` | Umar bin Abi Salamah (anak, ±9 thn ilustrasi) | The Polite Table Manners | Adab makan & tangan kanan | *Shahih al-Bukhari* no. 5376; *Shahih Muslim* no. 2022 | 
+| 10 | `ep10_ummu_khalid` | Ummu Khalid binti Khalid (anak kecil, ±7 thn ilustrasi) | The Pretty Striped Cloak | Syukur & mendoakan pemberi hadiah | *Shahih al-Bukhari* no. 5823, 5845 | 
+| 11 | `ep11_ibn_umar` | Abdullah bin Umar (termuda di majelis, ±12 thn ilustrasi) | The Secret of the Palm Tree | Ilmu & menghormati orang tua | *Shahih al-Bukhari* no. 61, 131, 4698; *Shahih Muslim* no. 2811 | 
+| 12 | `ep12_zaid_arqam` | Zaid bin Arqam (masih muda, ±12 thn ilustrasi) | The Boy Who Spoke the Truth | Kejujuran meski belum dipercaya | *Shahih al-Bukhari* no. 4900, 4901 | 
 
 ## Aturan Eksekusi Pipeline (Flow Studio)
 
@@ -28,7 +28,7 @@
 
 6. **Finishing Lokal (gratis):** Gabungkan cover (`0–1 dtk`) + 4 klip video (`1–33 dtk`), burn subtitle `subs/en.srt`, campur backsound Islami lokal, dan upscale ke `1080p`.
 
-### Episode 09: Umar bin Abi Salamah — Adab Makan di Meja Makan (Adab & Sopan Santun)
+### Episode 09: Umar bin Abi Salamah — Adab Makan Bersama (Adab & Sopan Santun)
 
 * **Episode ID:** `ep09_umar_salamah`
 
@@ -36,9 +36,9 @@
 
 * **Nilai inti:** Membaca basmalah, makan dengan tangan kanan, dan mengambil makanan dari yang terdekat.
 
-* **Sumber:** *Shahih al-Bukhari* no. 5376 dan *Shahih Muslim* no. 2022; riwayat sahih mutawatir tentang pengasuhan Umar bin Abi Salamah di rumah Rasulullah ﷺ.
+* **Sumber:** *Shahih al-Bukhari* no. 5376 dan *Shahih Muslim* no. 2022; riwayat sahih tentang pengasuhan Umar bin Abi Salamah di rumah Rasulullah ﷺ.
 
-* **Usia tokoh saat kejadian:** 9 tahun (lahir tahun 2 H di Habasyah, diasuh di rumah Nabi ﷺ setelah pernikahan Ummu Salamah pada tahun 4 H, lalu peristiwa makan bersama ini terjadi pada masa awal di Madinah).
+* **Usia tokoh saat kejadian:** Tidak disebut dalam hadits; ia hanya disebut *ghulam* (anak) yang diasuh Rasulullah ﷺ. Angka 9 tahun di cast adalah ilustrasi visual.
 
 #### Cast (portrait, gratis)
 
@@ -46,9 +46,9 @@
 | ----- | ----- | 
 | Umar | 9-year-old Arab boy, curly dark hair, bright brown eyes, wearing a warm terracotta linen tunic with a simple brown leather belt and plain beige head cloth | 
 
-#### Narasi (Bahasa Indonesia, 74 kata)
+#### Narasi (Bahasa Indonesia, 73 kata)
 
-> "Pernah nggak sih kamu lapar banget sampai tanganmu jalan ke mana-mana di atas meja makan? Namaku Umar. Waktu kecil, aku tinggal di rumah Rasulullah ﷺ. Suatu hari saat makan bersama, tanganku mengambil makanan dari berbagai arah di piring besar. Tiba-tiba, suara lembut Rasulullah ﷺ menasihatiku: 'Wahai anak, sebutlah nama Allah, makanlah dengan tangan kananmu, dan makanlah dari yang terdekat denganmu.' Sejak hari itu, aku selalu membaca bismillah, memakai tangan kanan, dan makan dengan sopan!"
+> "Pernah nggak sih kamu lapar banget sampai tanganmu jalan ke mana-mana saat makan bersama? Namaku Umar. Waktu kecil, aku tinggal di rumah Rasulullah ﷺ. Suatu hari saat makan bersama, tanganku mengambil makanan dari berbagai arah di piring besar. Tiba-tiba, suara lembut Rasulullah ﷺ menasihatiku: 'Wahai anak, sebutlah nama Allah, makanlah dengan tangan kananmu, dan makanlah dari yang terdekat denganmu.' Sejak hari itu, aku selalu membaca bismillah, memakai tangan kanan, dan makan dengan sopan!"
 
 `narrate_style`: "in Indonesian, as a cheerful and polite boy telling his own story, warm and lively, brisk pace"
 
@@ -86,8 +86,8 @@ and eat with polite manners!
 
 ```
 {
-  "title": "Ep09 Umar bin Abi Salamah - Adab Makan di Meja Makan",
-  "script": "Pernah nggak sih kamu lapar banget sampai tanganmu jalan ke mana-mana di atas meja makan? Namaku Umar. Waktu kecil, aku tinggal di rumah Rasulullah ﷺ. Suatu hari saat makan bersama, tanganku mengambil makanan dari berbagai arah di piring besar. Tiba-tiba, suara lembut Rasulullah ﷺ menasihatiku: 'Wahai anak, sebutlah nama Allah, makanlah dengan tangan kananmu, dan makanlah dari yang terdekat denganmu.' Sejak hari itu, aku selalu membaca bismillah, memakai tangan kanan, dan makan dengan sopan!",
+  "title": "Ep09 Umar bin Abi Salamah - Adab Makan Bersama",
+  "script": "Pernah nggak sih kamu lapar banget sampai tanganmu jalan ke mana-mana saat makan bersama? Namaku Umar. Waktu kecil, aku tinggal di rumah Rasulullah ﷺ. Suatu hari saat makan bersama, tanganku mengambil makanan dari berbagai arah di piring besar. Tiba-tiba, suara lembut Rasulullah ﷺ menasihatiku: 'Wahai anak, sebutlah nama Allah, makanlah dengan tangan kananmu, dan makanlah dari yang terdekat denganmu.' Sejak hari itu, aku selalu membaca bismillah, memakai tangan kanan, dan makan dengan sopan!",
   "style": "Pixar 3D animation, vertical 9:16. The Prophet is never shown and is represented only by warm golden light from off-frame; any elders are seen only from behind or shoulders.",
   "aspect_ratio": "9:16",
   "cast": [
@@ -150,9 +150,9 @@ and eat with polite manners!
 
 * **Nilai inti:** Bergembira dan bersyukur atas pemberian baik, serta mendoakan kebaikan bagi orang yang memberi.
 
-* **Sumber:** *Shahih al-Bukhari* no. 5823 dan 5845; kisah sahih tentang Ummu Khalid (Amatullah binti Khalid bin Sa'id) yang datang dari Habasyah bersama rombongan kapal Ja'far bin Abi Thalib pada tahun 7 H.
+* **Sumber:** *Shahih al-Bukhari* no. 5823 dan 5845; kisah sahih tentang Ummu Khalid (Amatullah binti Khalid bin Sa'id) yang lahir di Habasyah. Dalam riwayat ini ia dibawa (digendong) kepada Nabi ﷺ; corak bajunya "hijau atau kuning" (5823). Kedatangan dari Habasyah disebut di syarah dan Bukhari 3874.
 
-* **Usia tokoh saat kejadian:** 7 tahun (lahir di negeri Habasyah saat hijrah orang tuanya, dan kembali ke Madinah pada tahun 7 H dalam usia kanak-kanak sehingga masih dipakaikan baju kecil langsung oleh Nabi ﷺ).
+* **Usia tokoh saat kejadian:** Tidak disebut; ia masih cukup kecil untuk digendong. Angka 7 tahun di cast adalah ilustrasi visual.
 
 #### Cast (portrait, gratis)
 
@@ -160,9 +160,9 @@ and eat with polite manners!
 | ----- | ----- | 
 | Ummu Khalid | 7-year-old Arab girl, large joyful dark eyes, wearing a modest light-cream long tunic dress and a soft sage-green headscarf | 
 
-#### Narasi (Bahasa Indonesia, 71 kata)
+#### Narasi (Bahasa Indonesia, 67 kata)
 
-> "Pernah nggak sih kamu dapat hadiah baju baru yang warnanya cantik banget? Namaku Ummu Khalid. Aku baru saja pulang naik kapal dari negeri jauh menuju Madinah. Saat Ayah mengajakku menemui Rasulullah ﷺ, beliau mengeluarkan sebuah baju hitam dengan garis kuning dan merah yang indah. Beliau memakaikannya kepadaku sambil bersabda, 'Bagus, bagus!' dan mendoakanku panjang umur. Aku senang sekali! Yuk, selalu bersyukur dan mendoakan kebaikan bagi siapa saja yang memberi kita hadiah!"
+> "Pernah nggak sih kamu dapat hadiah baju baru yang warnanya cantik banget? Namaku Ummu Khalid. Aku baru saja pulang naik kapal dari negeri jauh menuju Madinah. Aku dibawa menemui Rasulullah ﷺ, lalu beliau mengambil sebuah baju hitam kecil bercorak indah. Beliau memakaikannya kepadaku sambil bersabda, 'Bagus, bagus!' dan mendoakanku panjang umur. Aku senang sekali! Yuk, selalu bersyukur dan mendoakan kebaikan bagi siapa saja yang memberi kita hadiah!"
 
 `narrate_style`: "in Indonesian, as an enthusiastic and sweet young girl telling her own story, warm and lively, brisk pace"
 
@@ -181,8 +181,8 @@ in Medina by ship from a faraway land.
 
 3
 00:00:12,500 --> 00:00:19,500
-When my father took me to meet the Prophet (PBUH),
-he brought out a black cloak with yellow and red stripes.
+I was brought to the Prophet (PBUH),
+and he picked a little black dress with pretty markings.
 
 4
 00:00:19,500 --> 00:00:26,500
@@ -201,7 +201,7 @@ and pray for anyone who gives you a gift!
 ```
 {
   "title": "Ep10 Ummu Khalid - Baju Cantik dari Tanah Habasyah",
-  "script": "Pernah nggak sih kamu dapat hadiah baju baru yang warnanya cantik banget? Namaku Ummu Khalid. Aku baru saja pulang naik kapal dari negeri jauh menuju Madinah. Saat Ayah mengajakku menemui Rasulullah ﷺ, beliau mengeluarkan sebuah baju hitam dengan garis kuning dan merah yang indah. Beliau memakaikannya kepadaku sambil bersabda, 'Bagus, bagus!' dan mendoakanku panjang umur. Aku senang sekali! Yuk, selalu bersyukur dan mendoakan kebaikan bagi siapa saja yang memberi kita hadiah!",
+  "script": "Pernah nggak sih kamu dapat hadiah baju baru yang warnanya cantik banget? Namaku Ummu Khalid. Aku baru saja pulang naik kapal dari negeri jauh menuju Madinah. Aku dibawa menemui Rasulullah ﷺ, lalu beliau mengambil sebuah baju hitam kecil bercorak indah. Beliau memakaikannya kepadaku sambil bersabda, 'Bagus, bagus!' dan mendoakanku panjang umur. Aku senang sekali! Yuk, selalu bersyukur dan mendoakan kebaikan bagi siapa saja yang memberi kita hadiah!",
   "style": "Pixar 3D animation, vertical 9:16. The Prophet is never shown and is represented only by warm golden light from off-frame; the father is seen only from behind or shoulder silhouette.",
   "aspect_ratio": "9:16",
   "cast": [
@@ -220,21 +220,21 @@ and pray for anyone who gives you a gift!
     },
     {
       "number": 2,
-      "frame_prompt": "3D animated 7-year-old Arab girl in a light-cream dress and sage-green headscarf looking upward in awe as radiant warm golden light from off-frame illuminates a neatly folded black woven cloak with bright yellow and red stripes, Pixar style, 9:16",
-      "prompt": "The animated character gasps softly in amazement, eyes sparkling as warm golden light shimmers across the colorful striped fabric.",
+      "frame_prompt": "3D animated 7-year-old Arab girl in a light-cream dress and sage-green headscarf looking upward in awe as radiant warm golden light from off-frame illuminates a neatly folded small black dress with small green and yellow embroidered markings, Pixar style, 9:16",
+      "prompt": "The animated character gasps softly in amazement, eyes sparkling as warm golden light shimmers across the embroidered fabric.",
       "economy": "draft",
       "max_credits": 10
     },
     {
       "number": 3,
-      "frame_prompt": "3D animated 7-year-old Arab girl wearing a sage-green headscarf and a black woven cloak with bright yellow and red stripes over her light-cream dress, beaming with pure joy in warm golden sunlight, Pixar style, 9:16",
-      "prompt": "The animated character looks down proudly at the yellow and red stripes on the cloak and spins slightly with a radiant, grateful smile.",
+      "frame_prompt": "3D animated 7-year-old Arab girl wearing a sage-green headscarf and a small black dress with green and yellow embroidered markings over her light-cream dress, beaming with pure joy in warm golden sunlight, Pixar style, 9:16",
+      "prompt": "The animated character looks down proudly at the green and yellow markings on the dress and spins slightly with a radiant, grateful smile.",
       "economy": "draft",
       "max_credits": 10
     },
     {
       "number": 4,
-      "frame_prompt": "3D animated 7-year-old Arab girl wearing the black cloak with yellow and red stripes and sage-green headscarf in a sunny Medina courtyard, smiling directly at the camera with hands pressed happily together, Pixar style, 9:16",
+      "frame_prompt": "3D animated 7-year-old Arab girl wearing the small black dress with green and yellow markings and sage-green headscarf in a sunny Medina courtyard, smiling directly at the camera with hands pressed happily together, Pixar style, 9:16",
       "prompt": "The animated character smiles warmly at the camera and nods cheerfully as a gentle desert breeze moves the fabric.",
       "economy": "draft",
       "max_credits": 10
@@ -246,13 +246,13 @@ and pray for anyone who gives you a gift!
 
 #### Cover (still terpisah, bukan bagian storyboard)
 
-`Close-up 3D animated 7-year-old Arab girl with large joyful dark eyes wearing a sage-green headscarf and a black woven cloak with bright yellow and red stripes, beaming happily in warm Medina sunlight, clean top space for title text, Pixar style, 9:16`
+`Close-up 3D animated 7-year-old Arab girl with large joyful dark eyes wearing a sage-green headscarf and a small black dress with green and yellow embroidered markings, beaming happily in warm Medina sunlight, clean top space for title text, Pixar style, 9:16`
 
 #### Caption YouTube
 
-* **ID:** Gemas banget! Kisah Ummu Khalid kecil yang mendapat hadiah baju bergaris kuning-merah langsung dari Rasulullah ﷺ dan didoakan panjang umur! 🎁💛 #SirahNabawiyah #KisahIslamiAnak #KisahSahabatCilik #Shorts
+* **ID:** Gemas banget! Kisah Ummu Khalid kecil yang mendapat hadiah baju hitam bercorak indah langsung dari Rasulullah ﷺ dan didoakan panjang umur! 🎁💛 #SirahNabawiyah #KisahIslamiAnak #KisahSahabatCilik #Shorts
 
-* **EN:** So heartwarming! Young Ummu Khalid receives a beautiful yellow-and-red striped cloak from the Prophet (PBUH) along with a prayer for a long, blessed life! 🎁💛 #Seerah #IslamicStoriesForKids #MuslimKids #Shorts
+* **EN:** So heartwarming! Young Ummu Khalid receives a beautiful little black dress from the Prophet (PBUH) along with a prayer for a long, blessed life! 🎁💛 #Seerah #IslamicStoriesForKids #MuslimKids #Shorts
 
 * Judul video: "Kisah Sahabat Cilik #10: The Pretty Striped Cloak"
 
@@ -264,9 +264,9 @@ and pray for anyone who gives you a gift!
 
 * **Nilai inti:** Semangat mencari ilmu dan berpikir kritis sambil tetap menjaga adab menghormati orang yang lebih tua.
 
-* **Sumber:** *Shahih al-Bukhari* no. 61, 131, dan 4698; *Shahih Muslim* no. 2811; hadits masyhur tentang teka-teki pohon kurma yang perumpamaannya seperti seorang Muslim.
+* **Sumber:** *Shahih al-Bukhari* no. 61, 131, dan 4698; *Shahih Muslim* no. 2811 (ucapan Umar: "andai kamu mengatakannya, itu lebih aku sukai" ada di 131, 4698, dan Muslim 2811); hadits masyhur tentang teka-teki pohon kurma yang perumpamaannya seperti seorang Muslim.
 
-* **Usia tokoh saat kejadian:** 12 tahun (lahir sekitar 10 tahun sebelum Hijrah; pada masa awal di Madinah berusia sekitar 11–13 tahun sehingga belum diizinkan ikut perang dan masih duduk sebagai anak kecil di majelis).
+* **Usia tokoh saat kejadian:** Tidak disebut; dalam riwayat ia menyebut dirinya yang termuda di majelis (Bukhari 72). Angka 12 tahun di cast adalah ilustrasi visual.
 
 #### Cast (portrait, gratis)
 
@@ -274,9 +274,9 @@ and pray for anyone who gives you a gift!
 | ----- | ----- | 
 | Abdullah bin Umar | 12-year-old Arab boy, neat dark hair, thoughtful brown eyes, wearing a soft olive-green linen tunic with a brown leather belt and white head cloth | 
 
-#### Narasi (Bahasa Indonesia, 73 kata)
+#### Narasi (Bahasa Indonesia, 77 kata)
 
-> "Pernah nggak sih kamu tahu jawaban tebak-tebakan, tapi malu bicara karena banyak orang dewasa? Namaku Abdullah bin Umar. Suatu hari aku duduk di majelis bersama Ayahku. Rasulullah ﷺ bertanya tentang pohon yang daunnya tidak gugur, perumpamaan seorang Muslim. Di hatiku terlintas itu pohon kurma, tapi aku diam menghormati para orang tua. Akhirnya Rasulullah ﷺ menjawab, 'Itu adalah pohon kurma.' Ayahku bangga sekali! Ternyata, ilmu dan rasa hormat itu sama pentingnya dalam belajar."
+> "Pernah nggak sih kamu tahu jawaban tebak-tebakan, tapi malu bicara karena banyak orang dewasa? Namaku Abdullah bin Umar. Suatu hari aku duduk di majelis bersama Ayahku. Rasulullah ﷺ bertanya tentang pohon yang daunnya tidak gugur, perumpamaan seorang Muslim. Di hatiku terlintas itu pohon kurma, tapi aku diam menghormati para orang tua. Akhirnya Rasulullah ﷺ menjawab, 'Itu adalah pohon kurma.' Kata Ayah, andai tadi aku menjawab, itu lebih ia sukai! Jadi, tetap sopan, tapi jangan ragu menyampaikan ilmu."
 
 `narrate_style`: "in Indonesian, as a thoughtful and respectful boy telling his own story, warm and lively, brisk pace"
 
@@ -305,8 +305,8 @@ The Prophet (PBUH) then said: It is the date palm!
 
 5
 00:00:26,500 --> 00:00:33,000
-My father was so proud! Knowledge and respect
-are equally important when we learn.
+My father said he wished I had spoken up! Be polite,
+but don't be afraid to share what you know.
 
 ```
 
@@ -315,7 +315,7 @@ are equally important when we learn.
 ```
 {
   "title": "Ep11 Abdullah bin Umar - Tebak Pohon Paling Istimewa",
-  "script": "Pernah nggak sih kamu tahu jawaban tebak-tebakan, tapi malu bicara karena banyak orang dewasa? Namaku Abdullah bin Umar. Suatu hari aku duduk di majelis bersama Ayahku. Rasulullah ﷺ bertanya tentang pohon yang daunnya tidak gugur, perumpamaan seorang Muslim. Di hatiku terlintas itu pohon kurma, tapi aku diam menghormati para orang tua. Akhirnya Rasulullah ﷺ menjawab, 'Itu adalah pohon kurma.' Ayahku bangga sekali! Ternyata, ilmu dan rasa hormat itu sama pentingnya dalam belajar.",
+  "script": "Pernah nggak sih kamu tahu jawaban tebak-tebakan, tapi malu bicara karena banyak orang dewasa? Namaku Abdullah bin Umar. Suatu hari aku duduk di majelis bersama Ayahku. Rasulullah ﷺ bertanya tentang pohon yang daunnya tidak gugur, perumpamaan seorang Muslim. Di hatiku terlintas itu pohon kurma, tapi aku diam menghormati para orang tua. Akhirnya Rasulullah ﷺ menjawab, 'Itu adalah pohon kurma.' Kata Ayah, andai tadi aku menjawab, itu lebih ia sukai! Jadi, tetap sopan, tapi jangan ragu menyampaikan ilmu.",
   "style": "Pixar 3D animation, vertical 9:16. The Prophet and senior companions are never shown; elders are visible only as blurred back-of-shoulder silhouettes, with warm golden light coming from off-frame.",
   "aspect_ratio": "9:16",
   "cast": [
@@ -378,9 +378,9 @@ are equally important when we learn.
 
 * **Nilai inti:** Berani menyampaikan kebenaran dan tetap teguh meski awalnya tidak langsung dipercaya orang lain.
 
-* **Sumber:** *Shahih al-Bukhari* no. 4900 dan 4901 (Kitab Tafsir Surah al-Munafiqun); riwayat sahih tentang Zaid bin Arqam RA pada peristiwa Ghazwah Bani Musthaliq (tahun 5/6 H).
+* **Sumber:** *Shahih al-Bukhari* no. 4900 dan 4901 (Kitab Tafsir Surah al-Munafiqun); riwayat sahih tentang Zaid bin Arqam RA "dalam sebuah peperangan". Ulama berbeda soal peperangannya (Bani Musthaliq menurut ahli maghazi, Tabuk menurut Ibnu Hajar dan Tirmidzi 3314).
 
-* **Usia tokoh saat kejadian:** 12 tahun (Zaid bin Arqam masih tergolong anak-anak/ghulam pada awal masa Madinah; peristiwa Bani Musthaliq terjadi pada tahun 5 atau 6 H saat ia berusia sekitar 12–13 tahun).
+* **Usia tokoh saat kejadian:** Tidak disebut dalam hadits ini; ia digambarkan masih muda. Angka 12 tahun di cast adalah ilustrasi visual.
 
 #### Cast (portrait, gratis)
 
@@ -390,7 +390,7 @@ are equally important when we learn.
 
 #### Narasi (Bahasa Indonesia, 72 kata)
 
-> "Pernah nggak sih kamu sudah berkata jujur, tapi orang-orang belum percaya? Namaku Zaid bin Arqam. Dalam sebuah perjalanan, aku mendengar seseorang berkata buruk untuk memecah belah penduduk Madinah. Aku pun melaporkannya kepada Rasulullah ﷺ. Awalnya orang itu menyangkal sehingga aku sempat bersedih di rumah sendirian. Tak lama kemudian, Allah menurunkan wahyu yang membenarkan semua perkataanku di hadapan semua orang! Jangan pernah takut berkata jujur ya, karena Allah pasti membela orang yang jujur."
+> "Pernah nggak sih kamu sudah berkata jujur, tapi orang-orang belum percaya? Namaku Zaid bin Arqam. Dalam sebuah perjalanan, aku mendengar seseorang berkata buruk untuk memecah belah penduduk Madinah. Aku menceritakannya kepada pamanku, lalu kabar itu sampai kepada Rasulullah ﷺ. Awalnya orang itu menyangkal sehingga aku sempat bersedih di rumah sendirian. Tak lama kemudian, Allah menurunkan wahyu yang membenarkan perkataanku! Jangan pernah takut berkata jujur ya, karena Allah pasti membela orang yang jujur."
 
 `narrate_style`: "in Indonesian, as an earnest and brave boy telling his own story, warm and lively, brisk pace"
 
@@ -409,7 +409,7 @@ I overheard someone trying to divide the people of Medina.
 
 3
 00:00:12,500 --> 00:00:19,500
-I reported it to the Prophet (PBUH),
+I told my uncle, and it reached the Prophet (PBUH),
 but the man denied it, leaving me sad at home.
 
 4
@@ -429,7 +429,7 @@ because Allah always stands with the truthful!
 ```
 {
   "title": "Ep12 Zaid bin Arqam - Kejujuran yang Dibela Langit",
-  "script": "Pernah nggak sih kamu sudah berkata jujur, tapi orang-orang belum percaya? Namaku Zaid bin Arqam. Dalam sebuah perjalanan, aku mendengar seseorang berkata buruk untuk memecah belah penduduk Madinah. Aku pun melaporkannya kepada Rasulullah ﷺ. Awalnya orang itu menyangkal sehingga aku sempat bersedih di rumah sendirian. Tak lama kemudian, Allah menurunkan wahyu yang membenarkan semua perkataanku di hadapan semua orang! Jangan pernah takut berkata jujur ya, karena Allah pasti membela orang yang jujur.",
+  "script": "Pernah nggak sih kamu sudah berkata jujur, tapi orang-orang belum percaya? Namaku Zaid bin Arqam. Dalam sebuah perjalanan, aku mendengar seseorang berkata buruk untuk memecah belah penduduk Madinah. Aku menceritakannya kepada pamanku, lalu kabar itu sampai kepada Rasulullah ﷺ. Awalnya orang itu menyangkal sehingga aku sempat bersedih di rumah sendirian. Tak lama kemudian, Allah menurunkan wahyu yang membenarkan perkataanku! Jangan pernah takut berkata jujur ya, karena Allah pasti membela orang yang jujur.",
   "style": "Pixar 3D animation, vertical 9:16. The Prophet and senior companions are never shown; the Prophet's presence is shown only as warm golden light from off-frame, and no weapons or violence appear.",
   "aspect_ratio": "9:16",
   "cast": [
