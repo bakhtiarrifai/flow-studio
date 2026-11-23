@@ -21,14 +21,17 @@ export const GOOGLE_VOICES = Object.entries({
 
 export function googleKey() {
   const key = (process.env.GEMINI_API_KEY ?? (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, "utf8") : "")).trim();
-  return /^AIza[0-9A-Za-z_-]{30,}$/.test(key) ? key : undefined;
+  if (!key || key.length < 20 || /^(YOUR|PASTE|<|\$)/i.test(key) || /_KEY|KEY_HERE|EXAMPLE/i.test(key)) return undefined;
+  return key;
 }
 
 // The key comes from the panel and goes straight to a file only this user can read; it never passes through a chat.
 // Google is asked to accept it before anything is written, so a typo cannot replace a key that works.
 export async function saveGoogleKey(raw) {
   const key = String(raw).trim();
-  if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(key)) throw new Error("That does not look like a Google AI Studio key. They start with AIza and are about 39 characters long.");
+  if (!/^[A-Za-z0-9._~+/=-]{20,512}$/.test(key) || /^(YOUR|PASTE|<|\$)/i.test(key) || /_KEY|KEY_HERE|EXAMPLE/i.test(key)) {
+    throw new Error("That does not look like a Google AI Studio key. Copy the whole key from aistudio.google.com/apikey, with no spaces.");
+  }
   const res = await fetch(`${API}?pageSize=1`, { headers: { "x-goog-api-key": key } }).catch(() => null);
   if (!res) throw new Error("Could not reach Google to check the key. Check the connection and try again.");
   if (!res.ok) throw new Error("Google did not accept that key. Copy it again from aistudio.google.com/apikey. Any key saved earlier is unchanged.");
