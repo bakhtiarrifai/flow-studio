@@ -85,15 +85,22 @@ Flow menerima frame atau referensi dalam satu klip, tidak bisa keduanya.
 | Tool | Fungsinya |
 |---|---|
 | `flow_status` | Status login, project yang terbuka, paket, kredit, antrean, dan playbook kerja |
-| `flow_generate` | Mengantrekan still atau klip: frame, referensi, sambungan presisi, preset, batas kredit |
+| `flow_generate` | Mengantrekan still atau klip: model default Omni 1.2 Flash (durasi 3-15 dtk), frame, referensi, sambungan presisi, preset, batas kredit |
 | `flow_wait` | Mengambil hasil; menjawab dalam sekitar 40 dtk, panggil lagi sampai `finished` |
 | `flow_cancel`, `flow_retry` | Membatalkan job yang masih antre; mengantrekan ulang job yang gagal |
-| `flow_assets`, `flow_download`, `flow_trash` | Melihat isi project Flow, mengunduh ulang gratis, memindahkan ke Trash Flow |
+| `flow_assets`, `flow_download`, `flow_trash` | Melihat isi project Flow, mengunduh aset / koleksi ZIP gratis, memindahkan ke Trash Flow |
 | `flow_character`, `flow_character_edit`, `flow_characters` | Membuat, menggambar ulang di tempat, menampilkan daftar |
-| `flow_restyle` | Mengubah klip yang sudah ada. Tanpa harga di muka; butuh konfirmasi eksplisit |
+| `flow_restyle`, `flow_edit` | Mengubah klip yang sudah ada (video-to-video). Tanpa harga di muka; butuh konfirmasi |
+| `flow_agent_images` | Batch generate hingga 50 gambar sekaligus secara paralel dengan Flow Agent (gratis) |
+| `flow_continue` | Melanjutkan klip dari frame terakhir secara mulus (I2V untuk potong tak terlihat, R2V untuk menjaga karakter) |
+| `flow_new_project` | Membuat project baru di Flow |
+| `flow_assemble` | Menggabungkan klip, voiceover multi-baris, ducking musik, kurva volume, end-card, crop, dan penghapusan watermark |
+| `flow_transcribe` | Transkripsi video/audio dengan Whisper menjadi teks dan timestamp kata per kata secara lokal |
+| `flow_captions` | Render dan burn subtitle kinetik animasi (bold, highlight, reveal, clean, boxed) ke video |
+| `flow_presenter` | Video avatar presenter berbicara di atas footage latar (layar penuh zoom atau PIP lingkaran di pojok) |
 | `flow_techniques` | 45 preset: gerakan kamera, transisi, tampilan produk dan gambar |
-| `flow_voices`, `flow_narrate` | Narasi dengan suara Google AI Studio (key gratis) atau suara di komputer ini |
-| `flow_cut` | Menggabungkan klip dengan narasi dan musik |
+| `flow_voices`, `flow_narrate` | Narasi dengan Kokoro neural TTS (default lokal, tanpa key), Google AI Studio voices, atau suara lokal komputer |
+| `flow_cut` | Menggabungkan klip dengan narasi dan musik sederhana |
 | `flow_storyboard` | Rencana film di komputer ini: naskah, style atau `style_preset`, cast, lokasi, properti, dan per scene prompt (atau visual/motion/audio), aset tertaut, still, suara, dan pengaturan |
 | `flow_resume` | Melanjutkan film dengan akun yang sedang login, hanya membuat scene yang belum punya klip |
 | `flow_account` | Akun Google yang login dan kreditnya; membuka halaman Google untuk ganti akun |
@@ -179,10 +186,9 @@ Program ini mengotomatiskan halaman web yang tidak punya antarmuka publik, jadi 
 itu. Semua nama kontrol yang diandalkan driver ada di tabel `UI` di bagian atas `src/flow.js`; di situlah yang perlu
 diperbarui.
 
-### Tidak disertakan
+### Keunggulan & Fitur Tambahan
 
-Dibanding versi aslinya: batch gambar massal mode Agent di Flow (di sini still diantrekan satu per satu) dan
-melanjutkan klip dengan karakter terpasang lewat mode Agent (pakai sambungan presisi, atau referensi karakter).
+Dibanding repositori awal, versi ini menambahkan dukungan untuk multi-browser (Chrome, Brave, Edge, Chromium), integrasi Kling Motion Control lewat kie.ai, sistem storyboard terpadu dengan resume multi-akun, kit YouTube Shorts, batch gambar paralel via Flow Agent, sambungan presisi klip bersambung (`flow_continue`), video editing (`flow_edit`), pembuatan project baru (`flow_new_project`), serta perakitan film lengkap dengan Whisper subtitle kinetik (`flow_captions` & `flow_assemble`) dan mode presenter PIP (`flow_presenter`). Narasi didukung oleh Kokoro neural TTS lokal (gratis, tanpa API key).
 
 ### Risiko
 
@@ -280,15 +286,22 @@ Flow takes frames or references in one clip, never both.
 | Tool | What it does |
 |---|---|
 | `flow_status` | Signed in, project open, plan, credits, queue, and the working playbook |
-| `flow_generate` | Queue stills or clips: frames, references, exact joins, presets, credit limit |
+| `flow_generate` | Queue stills or clips: Omni 1.2 Flash default (duration 3-15s), frames, references, exact joins, presets, credit limit |
 | `flow_wait` | Collect results; answers within about 40 s, call again until `finished` |
 | `flow_cancel`, `flow_retry` | Drop a queued job; queue failed jobs again |
-| `flow_assets`, `flow_download`, `flow_trash` | Browse the Flow project, re-download for free, move to Flow's Trash |
+| `flow_assets`, `flow_download`, `flow_trash` | Browse the Flow project, re-download single items or full collections as ZIP for free, move to Flow's Trash |
 | `flow_character`, `flow_character_edit`, `flow_characters` | Create, redraw in place, list |
-| `flow_restyle` | Change an existing clip. No quote beforehand; needs explicit confirmation |
+| `flow_restyle`, `flow_edit` | Change an existing clip (video-to-video). No quote beforehand; needs explicit confirmation |
+| `flow_agent_images` | Parallel batch generation of up to 50 scene stills via Flow Agent (free) |
+| `flow_continue` | Continue a clip from its last frame seamlessly (I2V for invisible cut, R2V with attached character) |
+| `flow_new_project` | Create a new project in Flow |
+| `flow_assemble` | Assemble clips, multi-line voiceover, music ducking, volume curves, end-card, crop, and watermark removal |
+| `flow_transcribe` | Transcribe video or audio with Whisper into words and timestamps locally on CPU |
+| `flow_captions` | Render and burn kinetic animated captions (bold, highlight, reveal, clean, boxed) to video |
+| `flow_presenter` | Talking-head avatar presenter video over background footage (full-screen zoom or corner PIP circle) |
 | `flow_techniques` | 45 presets: camera moves, transitions, product and image looks |
-| `flow_voices`, `flow_narrate` | Narration with Google AI Studio voices (free key) or a voice on this computer |
-| `flow_cut` | Join clips with narration and music |
+| `flow_voices`, `flow_narrate` | Narration with Kokoro neural TTS (default local, no key needed), Google AI Studio voices, or system voice |
+| `flow_cut` | Simple clip joining with narration and music |
 | `flow_storyboard` | A film's plan on this computer: script, style or `style_preset`, cast, locations, props, and per scene the prompt (or visual/motion/audio), linked assets, still, voice and settings |
 | `flow_resume` | Carry a film on with the account signed in now, making only the scenes that have no clip |
 | `flow_account` | The signed-in Google account and its credits; opens Google's page to switch account |
@@ -372,10 +385,9 @@ Google and stored in `~/.flow-studio/gemini-key`, readable only by you. Do not p
 This automates a web page with no public interface, so it breaks when Google changes that page. Every control name
 the driver relies on is in the `UI` table at the top of `src/flow.js`; that is the place to update.
 
-### Not included
+### Key Additions & Enhancements
 
-Compared with the original: Flow's Agent-mode bulk image batch (stills are queued one at a time here instead) and
-continuing a clip with a character attached through Agent mode (use an exact join, or a character reference).
+Compared with upstream, this version adds support for multi-browser selection (Chrome, Brave, Edge, Chromium), Kling Motion Control via kie.ai, unified storyboard system with multi-account resume, a complete YouTube Shorts kit, parallel Flow Agent batch generation, seamless clip continuation (`flow_continue`), video editing (`flow_edit`), project creation (`flow_new_project`), full post-production with Whisper kinetic subtitles (`flow_captions` & `flow_assemble`), and avatar presenter overlay (`flow_presenter`). Narration defaults to high-quality local Kokoro neural TTS (free, no API key).
 
 ### Risk
 
