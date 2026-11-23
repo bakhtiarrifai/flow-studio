@@ -1,9 +1,10 @@
-// Free narration: Google AI Studio text-to-speech (the same voice set Flow offers), or a voice already on this computer.
+// Free narration: Google AI Studio text-to-speech (the same voice set Flow offers), Kokoro local neural TTS, or a voice already on this computer.
 import { execFile } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { HOME, KEY_FILE } from "./config.js";
 import { masterVoice } from "./media.js";
+export { KOKORO_VOICES, KOKORO_DEFAULT_VOICE, kokoroReady, speakWithKokoro } from "./kokoro.js";
 
 const exec = promisify(execFile);
 const TTS_MODEL = process.env.FLOW_STUDIO_GEMINI_TTS ?? "gemini-2.5-flash-preview-tts";

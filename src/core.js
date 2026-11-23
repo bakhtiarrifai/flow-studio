@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { DEFAULT_MAX_CREDITS, OUT, PAUSE_MAX_S, PAUSE_MIN_S, UPLOAD_DIR, projectDir, safeName } from "./config.js";
 import * as flow from "./flow.js";
@@ -12,6 +12,10 @@ import { BOARD_FILE, assetNote, boardShape, boardStyle, castImage, inFilm, pad, 
 import { MOTION_MODELS, kieBalance, kieKey, motionEstimate, motionTransfer, saveKieKey } from "./kie.js";
 import { GOOGLE_VOICES, LOCAL_VOICE_HINT, googleKey, localVoices, saveGoogleKey, speakLocally, speakWithGoogle } from "./narrate.js";
 import { TECHNIQUES, techniqueById } from "./techniques.js";
+import { assemble, voiceTrack } from "./assemble.js";
+import { burnCaptions, captionSetup, previewCaptions, transcribe } from "./captions.js";
+import { presenter } from "./presenter.js";
+import { KOKORO_DEFAULT_VOICE, KOKORO_VOICES, kokoroReady, speakWithKokoro } from "./kokoro.js";
 
 // ---------------------------------------------------------------- argument shapes
 
@@ -28,9 +32,9 @@ const quality = z.enum(["original", "upscaled"]).default("original").describe("'
 const scene = z.object({
   prompt: z.string().min(1).describe("One continuous shot, in English: subject and action, shot size and camera move, location, style, light, sound."),
   type: z.enum(["video", "image"]).default("video").describe("Stills are free on Flow's default image model; get them right before paying for video."),
-  model: z.string().optional().describe("Model name as Flow shows it, e.g. 'Omni Flash', 'Veo 3.1 - Lite', 'Nano Banana'. Every word must appear in Flow's name; the newest match wins. Omit to keep whatever Flow has selected."),
+  model: z.string().optional().describe("Model name as Flow shows it, e.g. 'Omni 1.2 Flash' (Flow's default video model), 'Veo 3.1 - Lite', 'Nano Banana'. Every word must appear in Flow's name; the newest match wins. Omit to keep whatever Flow has selected."),
   aspect_ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "3:4"]).optional().describe("Video supports 16:9 and 9:16."),
-  duration: z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10)]).optional().describe("Clip length in seconds, for models that allow a choice."),
+  duration: z.number().int().min(3).max(15).optional().describe("Clip length in seconds (3 to 15 for Omni 1.2 Flash; 4, 6, 8, 10 for older Omni; 8 for Veo 3.1)."),
   resolution: z.enum(["360p", "720p"]).optional().describe("Only some models offer a choice (Omni Flash does; Veo 3.1 does not)."),
   economy: z.union([z.boolean(), z.enum(["draft", "lite"])]).default(false).describe("Save credits on a video, unless model or resolution is set. 'draft' (or true): Omni Flash at 360p, 8 credits, softer picture. 'lite': Veo 3.1 - Lite at 720p, 10 credits, half the price of Veo 3.1 - Fast."),
   variants: z.number().int().min(1).max(4).default(1).describe("Takes to generate. Each take is charged."),
@@ -43,6 +47,20 @@ const scene = z.object({
   max_credits: z.number().min(0).default(DEFAULT_MAX_CREDITS).describe("Spending limit for this scene. Flow's own quote is read first; over the limit, nothing is generated."),
   download_quality: quality,
 });
+
+const captionFields = {
+  video: z.string().min(1).describe("Absolute path of the video to caption."),
+  style: z.enum(["bold", "highlight", "reveal", "clean", "boxed"]).default("bold").describe("bold: big capitals, spoken word lights up. highlight: coloured block. reveal: words appear as said. clean: classic subtitles. boxed: white on dark band."),
+  position: z.union([z.enum(["bottom", "middle", "top"]), z.number().min(0).max(100)]).default("bottom"),
+  size: z.union([z.enum(["small", "medium", "large"]), z.number().min(40).max(250)]).default("medium"),
+  lead: z.number().min(-0.5).max(0.5).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  letters: z.enum(["as_said", "capitals", "lowercase"]).optional(),
+  names: z.array(z.string().min(1)).max(50).optional(),
+  text: z.string().max(50_000).optional(),
+  words: z.array(z.object({ text: z.string().min(1), start: z.number().min(0), end: z.number().min(0) })).max(5000).optional(),
+  language: z.string().default("auto"),
+};
 
 export const shapes = {
   status: {},
@@ -59,7 +77,8 @@ export const shapes = {
   retry: { job_ids: z.array(z.string()).optional().describe("Failed jobs to queue again. Omit for all failed jobs.") },
   assets: {},
   download: {
-    name: z.string().min(1).describe("Start of the item's title in Flow, as listed by flow_assets."),
+    name: z.string().min(1).optional().describe("Start of the item's title in Flow, as listed by flow_assets. Omit when downloading a collection."),
+    collection: z.string().min(1).optional().describe("Name of a Flow collection: downloads as a single ZIP file containing all images in the collection."),
     project,
     file_name: z.string().optional().describe("File name without extension. Defaults to clip-NN."),
     quality,
@@ -88,13 +107,132 @@ export const shapes = {
     confirmed: z.literal(true).describe("Set only after the user has agreed to the cost. Flow shows no price beforehand; an edit has cost more than a new clip."),
     download_quality: quality,
   },
+  agent_images: {
+    project,
+    scenes: z.array(z.string().min(1)).min(1).max(50).describe("One image description per scene, in order."),
+    aspect_ratio: z.enum(["16:9", "9:16", "1:1", "4:3", "3:4"]).default("16:9"),
+    download_quality: quality.optional(),
+    references: z.array(z.object({
+      image: z.string().min(1).describe("Absolute image path, or 'asset:<title>'."),
+      name: z.string().min(1).max(40).describe("Short name for it, e.g. 'Ines'."),
+    })).max(10).optional().describe("Reference images for the whole batch."),
+    scene_references: z.array(z.array(z.string())).optional().describe("One list per scene of reference names."),
+  },
+  continue_shot: {
+    project,
+    from_asset: z.string().min(1).describe("Title (or prefix) of the video in Flow to continue from."),
+    prompt: z.string().min(1).describe("What happens in the new clip, continuous shot."),
+    attach: z.array(z.string().min(1)).max(3).optional().describe("Characters or avatars to keep attached, by name."),
+    aspect_ratio: z.enum(["16:9", "9:16"]).default("16:9"),
+    mode: z.enum(["exact", "likeness"]).default("exact").describe("'exact' uses I2V (last frame). 'likeness' uses R2V."),
+    download_quality: quality.optional(),
+    confirmed: z.literal(true).describe("Must be true to acknowledge generation cost."),
+  },
+  edit: {
+    project,
+    asset: z.string().min(1).describe("Title (or prefix) of a video already in Flow."),
+    prompt: z.string().min(1).describe("What to change."),
+    download_quality: quality.optional(),
+    confirmed: z.literal(true).describe("Must be true to acknowledge generation cost."),
+  },
+  new_project: {
+    title: z.string().max(80).optional().describe("Name for the new project in Flow."),
+  },
+  assemble: {
+    project,
+    clips: z.array(z.string()).optional().describe("Absolute clip paths in play order. Defaults to all scene clips in project."),
+    music: z.string().optional().describe("Music audio file path; looped and trimmed."),
+    music_volume: z.number().min(0).max(1).default(0.25),
+    end_hold: z.object({ seconds: z.number().min(0).max(10), fade: z.number().min(0).max(10).optional() }).optional(),
+    music_curve: z.array(z.object({ at: z.number().min(0), volume: z.number().min(0).max(2) })).optional(),
+    duck_music: z.boolean().optional().describe("Duck music automatically while voiceover plays."),
+    clip_volume: z.number().min(0).max(1).default(1),
+    voiceover: z.string().optional().describe("Path to voiceover audio file."),
+    voice_lines: z.array(z.object({
+      file: z.string().min(1),
+      from: z.number().min(0).optional(),
+      to: z.number().min(0).optional(),
+      at: z.number().min(0),
+      max_seconds: z.number().min(0.2).optional(),
+    })).max(60).optional(),
+    output_name: z.string().default("final"),
+    hold_last_frame: z.boolean().default(true),
+    trims: z.array(z.object({
+      from: z.number().min(0).optional(),
+      to: z.number().min(0).optional(),
+      volume: z.number().min(0).max(2).optional(),
+      fade_in: z.number().min(0).max(2).optional(),
+      fade_out: z.number().min(0).max(2).optional(),
+      soften_in: z.number().min(0).max(3).optional(),
+      saturation: z.number().min(0.5).max(2).optional(),
+      crop: z.object({
+        x: z.number().min(0).max(1).optional(),
+        y: z.number().min(0).max(1).optional(),
+        w: z.number().min(0.1).max(1),
+        h: z.number().min(0.1).max(1).optional(),
+      }).optional(),
+    }).nullable()).optional(),
+    end_card: z.object({
+      text: z.string().min(1).max(120),
+      seconds: z.number().min(1).max(10).optional(),
+    }).optional(),
+    inserts: z.array(z.object({
+      clip: z.string().min(1),
+      at: z.number().min(0),
+      seconds: z.number().min(0.1),
+      from: z.number().min(0).optional(),
+      volume: z.number().min(0).max(1).optional(),
+      crop: z.object({ x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional(), w: z.number().min(0.1).max(1), h: z.number().min(0.1).max(1).optional() }).optional(),
+    })).optional(),
+    size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
+    loudness: z.number().min(-30).max(-9).optional(),
+    remove_watermark: z.boolean().optional(),
+    watermark_margin: z.number().min(0).max(40).optional(),
+  },
+  transcribe: {
+    video: z.string().min(1).describe("Absolute path of a video or audio file."),
+    language: z.string().default("auto"),
+    words: z.boolean().default(true),
+  },
+  captions: {
+    ...captionFields,
+    project: z.string().optional().describe("Films folder to save into."),
+  },
+  caption_preview: captionFields,
+  caption_setup: {},
+  presenter: {
+    project,
+    presenter: z.string().min(1).describe("Absolute path of the talking recording."),
+    segments: z.array(z.object({
+      from: z.number().min(0),
+      to: z.number().min(0),
+      layout: z.enum(["full", "corner"]),
+      zoom: z.object({ from: z.number().min(1).max(3).optional(), to: z.number().min(1).max(3).optional(), x: z.number().min(0).max(1).optional(), y: z.number().min(0).max(1).optional() }).optional(),
+      background: z.object({
+        clip: z.string().min(1),
+        from: z.number().min(0).optional(),
+        retime: z.array(z.object({ from: z.number().min(0), to: z.number().min(0), speed: z.number().min(0.1).max(8) })).optional(),
+      }).optional(),
+      shrink: z.number().min(0.1).max(3).optional(),
+    })).min(1),
+    corner: z.object({
+      position: z.enum(["bottom-right", "bottom-left", "top-right", "top-left"]).optional(),
+      size: z.number().min(0.15).max(0.7).optional(),
+      face: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.1).max(1) }).optional(),
+      margin: z.number().min(0).max(0.2).optional(),
+      ring_color: z.string().optional(),
+    }).optional(),
+    size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
+    output_name: z.string().optional(),
+  },
   techniques: { category: z.enum(["camera", "transition", "product", "image"]).optional() },
   voices: {},
   narrate: {
     text: z.string().min(1).describe("The words to speak."),
-    engine: z.enum(["google", "local"]).default("google").describe("'google' = Google AI Studio text-to-speech (free key, natural voices). 'local' = a voice installed on this computer, no key."),
-    voice: z.string().optional().describe("Voice name from flow_voices. Defaults to Charon (google) or the first local voice."),
-    style: z.string().optional().describe("google only: one short line on how to read it, e.g. 'warmly and unhurried, like a bedtime story'. Keep it short."),
+    engine: z.enum(["kokoro", "google", "local"]).default("kokoro").describe("'kokoro' (default) = Kokoro neural TTS, runs locally without an API key; 'google' = Google AI Studio text-to-speech; 'local' = OS voice."),
+    voice: z.string().optional().describe("Voice name from flow_voices. Defaults to am_michael (kokoro), Charon (google), or first local voice."),
+    speed: z.number().min(0.5).max(2).optional().describe("Kokoro only: speaking speed, 1.0 = normal."),
+    style: z.string().optional().describe("google only: one short line on how to read it."),
     project,
     file_name: z.string().default("narration"),
   },
@@ -239,8 +377,16 @@ function moveToTrash(target) {
 
 // ---------------------------------------------------------------- the studio
 
-const PACED = new Set(["generate", "character", "character_edit", "restyle"]);
-const RUNNERS = { generate: flow.generate, character: flow.createCharacter, character_edit: flow.editCharacter, restyle: flow.restyle };
+const PACED = new Set(["generate", "character", "character_edit", "restyle", "edit", "continue_shot", "agent_images"]);
+const RUNNERS = {
+  generate: flow.generate,
+  character: flow.createCharacter,
+  character_edit: flow.editCharacter,
+  restyle: flow.restyle,
+  edit: flow.runEdit ?? flow.restyle,
+  continue_shot: flow.runContinue,
+  agent_images: flow.runAgentBatch,
+};
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Studio {
@@ -539,11 +685,131 @@ export class Studio {
 
   trash = ({ name }) => this.onPage("Trashing", () => flow.trashAsset(name));
 
-  async download({ name, project, file_name, quality }) {
+  async download({ name, project, file_name, quality, collection }) {
     const dir = projectDir(project);
+    mkdirSync(dir, { recursive: true });
+    if (collection) {
+      const files = await flow.downloadCollection(collection, dir);
+      return { dir, files, count: files.length };
+    }
     const stem = file_name ? safeName(file_name) : numbered("clip", nextNumber(dir, "clip"));
     const job = this.enqueue("download", { name, stem: join(dir, stem), quality }, `download ${name}`);
     return { job_id: job.id, next: "Call flow_wait for the file path. Downloading costs no credits." };
+  }
+
+  async agent_images({ project, scenes, aspect_ratio, download_quality, references, scene_references }) {
+    const dir = projectDir(project);
+    mkdirSync(dir, { recursive: true });
+    if (scene_references && scene_references.length !== scenes.length) {
+      throw new Error(`scene_references has ${scene_references.length} entries for ${scenes.length} scenes; give one list per scene (empty for none).`);
+    }
+    const known = new Set((references ?? []).map((r) => r.name.toLowerCase()));
+    const unknown = [...new Set((scene_references ?? []).flat().filter((n) => !known.has(n.toLowerCase())))];
+    if (unknown.length) throw new Error(`scene_references names ${unknown.map((n) => `"${n}"`).join(", ")}, which is not in references.`);
+    for (const r of references ?? []) {
+      if (!r.image.startsWith("asset:") && !existsSync(r.image)) throw new Error(`Reference image not found: ${r.image}`);
+    }
+    const stem = numbered("scene", nextNumber(dir, "scene"));
+    const job = this.enqueue(
+      "agent_images",
+      {
+        agent_refs: references?.length ? references : undefined,
+        agent_scene_refs: references?.length ? scene_references : undefined,
+        prompt: `Agent batch: ${scenes.length} images`,
+        type: "image",
+        max_credits: 0,
+        aspect_ratio,
+        download_quality,
+        agent_scenes: scenes,
+        output_dir: dir,
+        file_stem: stem,
+      },
+      `${project}/${stem}`
+    );
+    return { output_dir: dir, job_id: job.id, next: "Call flow_wait. Flow's agent generates all scenes in parallel." };
+  }
+
+  async continue_shot({ project, from_asset, prompt, attach, aspect_ratio, mode, download_quality }) {
+    const dir = projectDir(project);
+    mkdirSync(dir, { recursive: true });
+    const stem = numbered("shot", nextNumber(dir, "shot"));
+    const job = this.enqueue(
+      "continue_shot",
+      {
+        prompt,
+        type: "video",
+        max_credits: 0,
+        continue_from: from_asset,
+        attach,
+        continue_mode: mode,
+        aspect_ratio,
+        download_quality,
+        output_dir: dir,
+        file_stem: stem,
+      },
+      `${project}/${stem}`
+    );
+    return { output_dir: dir, job_id: job.id, next: "Call flow_wait. Continuing a clip from its last frame costs video credits." };
+  }
+
+  async edit({ project, asset, prompt, download_quality }) {
+    const dir = projectDir(project);
+    mkdirSync(dir, { recursive: true });
+    const stem = numbered("edit", nextNumber(dir, "edit"));
+    const job = this.enqueue(
+      "edit",
+      {
+        prompt,
+        type: "video",
+        max_credits: 0,
+        asset,
+        download_quality,
+        output_dir: dir,
+        file_stem: stem,
+      },
+      `${project}/${stem}`
+    );
+    return { output_dir: dir, job_id: job.id, next: "Call flow_wait. Video-to-video edit costs video credits." };
+  }
+
+  async new_project({ title }) {
+    return this.onPage("creating new project", async () => {
+      const made = await flow.createProject(title);
+      return { ...made, note: "The Flow window now has this empty project open. Characters belong to a project, so make them again here." };
+    });
+  }
+
+  async assemble({ project, voice_lines, ...rest }) {
+    const dir = projectDir(project);
+    if (!voice_lines?.length) return assemble({ dir, ...rest });
+    mkdirSync(dir, { recursive: true });
+    const track = await voiceTrack(voice_lines, join(dir, `${(rest.output_name ?? "film").replace(/[^\w.-]+/g, "_")}-voice.wav`));
+    const film = await assemble({ dir, ...rest, voiceover: track.file });
+    return { ...film, voice: track };
+  }
+
+  async transcribe({ video, language = "auto", words = true }) {
+    return transcribe(video, language, words);
+  }
+
+  async captions({ video, project, ...options }) {
+    const dir = project ? projectDir(project) : dirname(video);
+    mkdirSync(dir, { recursive: true });
+    return burnCaptions({ video, dir, ...options });
+  }
+
+  async caption_preview(options) {
+    return previewCaptions(options);
+  }
+
+  async caption_setup() {
+    return captionSetup();
+  }
+
+  async presenter({ project, ...options }) {
+    const dir = projectDir(project);
+    mkdirSync(dir, { recursive: true });
+    return presenter({ dir, ...options });
   }
 
   async character(c) {
@@ -570,21 +836,45 @@ export class Studio {
   }
 
   async voices() {
-    return { google: { ready: Boolean(googleKey()), setup: googleKey() ? undefined : "Paste a free Google AI Studio key in the panel's Voice tab (never in chat), or set GEMINI_API_KEY.", voices: GOOGLE_VOICES }, local: await localVoices() };
+    return {
+      kokoro: { ready: kokoroReady(), default_voice: KOKORO_DEFAULT_VOICE, voices: KOKORO_VOICES },
+      google: { ready: Boolean(googleKey()), setup: googleKey() ? undefined : "Paste a free Google AI Studio key in the panel's Voice tab (never in chat), or set GEMINI_API_KEY.", voices: GOOGLE_VOICES },
+      local: await localVoices(),
+    };
   }
 
-  async narrate({ text, engine, voice, style, project, file_name }) {
+  async narrate({ text, engine = "kokoro", voice, speed, style, project, file_name }) {
     const dir = projectDir(project);
     mkdirSync(dir, { recursive: true });
-    const target = join(dir, safeName(file_name).replace(/\.\w+$/, "") + ".wav");
+    const stem = file_name ? safeName(file_name).replace(/\.\w+$/, "") : numbered("narration", nextNumber(dir, "narration"));
+    if (engine === "kokoro") {
+      const target = join(dir, `${stem}.wav`);
+      const v = voice ?? KOKORO_DEFAULT_VOICE;
+      return { ...(await speakWithKokoro(text, v, target, speed)), engine, voice: v, credits: 0 };
+    }
     if (engine === "google") {
+      const target = join(dir, `${stem}.wav`);
       const name = GOOGLE_VOICES.find((v) => v.name.toLowerCase() === (voice ?? "Charon").toLowerCase())?.name;
       if (!name) throw new Error(`No Google voice called "${voice}". Call flow_voices for the list.`);
-      return { ...(await speakWithGoogle(text, name, target, style)), engine, voice: name, credits: 0 };
+      try {
+        return { ...(await speakWithGoogle(text, name, target, style)), engine, voice: name, credits: 0 };
+      } catch (err) {
+        if (!/\b429\b|quota|RESOURCE_EXHAUSTED|rate limit/i.test(String(err?.message ?? err))) throw err;
+        const spoken = await speakWithKokoro(text, KOKORO_DEFAULT_VOICE, target, speed);
+        return {
+          ...spoken,
+          engine: "kokoro",
+          voice: KOKORO_DEFAULT_VOICE,
+          fell_back_from: "google",
+          credits: 0,
+          note: `Google AI Studio's daily limit is used up, so this take was recorded with Kokoro (${KOKORO_DEFAULT_VOICE}) instead.`,
+        };
+      }
     }
+    const target = join(dir, `${stem}.wav`);
     const local = await localVoices();
     const name = voice ?? local[0]?.name;
-    if (!name) throw new Error(`No local voice is installed. ${LOCAL_VOICE_HINT}, or use engine "google".`);
+    if (!name) throw new Error(`No local voice is installed. ${LOCAL_VOICE_HINT}, or use engine "kokoro".`);
     return { ...(await speakLocally(text, name, target)), engine, voice: name, credits: 0 };
   }
 

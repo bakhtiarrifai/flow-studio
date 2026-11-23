@@ -23,8 +23,9 @@ const UI = {
   credits: /Google Flow credits/,
   settings: "Settings trigger",
   modelPicker: "Select model family",
-  quote: /credits?$/,
-  agentToggle: "Agent",
+  quote: /^\d[\d,]*\s+credits?$/,
+  agentToggle: /^(Flow )?Agent$/,
+  agentSettings: /^(Agent s|S)ettings$/,
   newSession: "Start new session",
   closeSession: "Close",
   onboarding: /dismiss onboarding message/,
@@ -212,8 +213,127 @@ async function openGrid(page) {
   await scrollToTop(page);
 }
 
+async function clearBackdrops(page) {
+  const backdrops = page.locator(".cdk-overlay-backdrop");
+  if (await backdrops.count().catch(() => 0)) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(page, 300);
+  }
+}
+
+export const LATEST_IMAGE_MODEL = "latest";
+const LEGACY_IMAGE_MODEL = /^\s*(nano banana( 2)?|latest)?\s*$/i;
+
+export function newestNanoBanana(names) {
+  const version = (n) => /nano banana\s+(\d+(?:\.\d+)*)/i.exec(n)?.[1]?.split(".").map(Number);
+  let best = -1;
+  names.forEach((n, i) => {
+    const v = version(n);
+    if (!v || /\blite\b/i.test(n)) return;
+    const b = best < 0 ? undefined : version(names[best]);
+    const newer = !b || v.some((x, k) => x !== (b[k] ?? 0) && v.slice(0, k).every((y, j) => y === (b[j] ?? 0)) && x > (b[k] ?? 0));
+    if (newer) best = i;
+  });
+  return best;
+}
+
+async function pickAgentImageModel(page) {
+  const panel = page.locator("flow-agent-panel");
+  const radios = panel.getByRole("radiogroup", { name: "Model" }).getByRole("radio");
+  if (await radios.first().isVisible().catch(() => false)) {
+    const names = (await radios.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent ?? ""))).map((t) => t.replace(/\s+/g, " ").trim());
+    const index = newestNanoBanana(names);
+    if (index >= 0 && !(await radios.nth(index).isChecked().catch(() => true))) {
+      await radios.nth(index).click({ timeout: 4000 }).catch(() => {});
+    }
+    await sleep(page, 400);
+    return;
+  }
+  const button = panel.getByRole("button", { name: "Image generation default model" });
+  if (!(await button.isVisible().catch(() => false))) return;
+  await button.click({ timeout: 5000 }).catch(() => {});
+  const items = page.getByRole("menuitem");
+  if (!(await items.first().isVisible().catch(() => false))) await items.first().waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
+  const names = (await items.allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, " ").trim());
+  const index = newestNanoBanana(names);
+  const shown = (await button.innerText().catch(() => "")).replace(/\s+/g, " ");
+  if (index >= 0 && !shown.includes(names[index])) await items.nth(index).click({ timeout: 4000 }).catch(() => {});
+  else await page.keyboard.press("Escape");
+  await sleep(page, 400);
+}
+
+async function closeAgentSettings(page) {
+  const back = page.locator("flow-agent-panel").getByRole("button", { name: "Back", exact: true });
+  for (let i = 0; i < 3 && (await back.isVisible().catch(() => false)); i++) {
+    await clearBackdrops(page);
+    await back.click({ timeout: 5000 }).catch(() => {});
+    await sleep(page, 800);
+  }
+}
+
+async function setAgentMode(page, on) {
+  const agent = page.getByRole("button", { name: UI.agentToggle });
+  let why = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clearBackdrops(page);
+    await closeAgentSettings(page);
+    if (((await agent.getAttribute("aria-pressed").catch(() => null)) === "true") === on) return;
+    await agent.click({ timeout: 8000 }).catch((err) => {
+      const lines = err.message.split("\n").map((l) => l.trim());
+      why = (lines.find((l) => /intercepts pointer events|not visible|not enabled|detached|not stable/.test(l)) ?? lines[0]).slice(0, 200);
+    });
+    await sleep(page, 1500);
+  }
+  if (((await agent.getAttribute("aria-pressed").catch(() => null)) === "true") !== on) {
+    throw new Error(`Could not switch Agent mode ${on ? "on" : "off"}${why ? ` (${why})` : "; the click landed but the toggle did not change"}.`);
+  }
+}
+
+async function setAgentSettings(page, confirm, imageAspect) {
+  await clearBackdrops(page);
+  await page.locator("flow-base-prompt-box").getByRole("button", { name: UI.agentSettings }).click();
+  try {
+    const panel = page.locator("flow-agent-panel");
+    await page.getByRole("heading", { name: "Agent settings" }).waitFor({ state: "visible", timeout: 8000 });
+    await panel.getByRole("radio", { name: new RegExp(`^${confirm}`) }).click();
+    if (imageAspect) {
+      const defaults = panel.getByRole("button", { name: /^Image defaults/ });
+      if (await defaults.isVisible().catch(() => false)) {
+        await defaults.click();
+        await page.getByRole("heading", { name: "Image defaults" }).waitFor({ state: "visible", timeout: 8000 });
+      }
+      await panel.getByRole("radio", { name: imageAspect, exact: true }).first().click();
+      await panel.getByRole("radio", { name: "x1", exact: true }).first().click();
+      await pickAgentImageModel(page);
+    }
+    await sleep(page, 300);
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    if (await save.isVisible().catch(() => false)) await save.click();
+    await closeAgentSettings(page);
+  } catch (err) {
+    await closeAgentSettings(page).catch(() => {});
+    throw err;
+  }
+}
+
+async function closeAgentSession(page) {
+  const panel = page.getByRole("button", { name: "Start new session" });
+  if (await panel.isVisible().catch(() => false)) {
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await sleep(page, 1000);
+  }
+  const clear = page.getByRole("button", { name: "Clear prompt" });
+  if (await clear.isVisible().catch(() => false)) await clear.click();
+  else {
+    await page.locator(".ProseMirror").first().click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Delete");
+  }
+  await sleep(page, 400);
+}
+
 async function emptyComposer(page) {
-  const agent = page.getByRole("button", { name: UI.agentToggle, exact: true });
+  const agent = page.getByRole("button", { name: UI.agentToggle });
   if ((await agent.getAttribute("aria-pressed").catch(() => null)) === "true") await agent.click().catch(() => {});
   const clear = page.getByRole("button", { name: UI.clearPrompt });
   if (await visible(clear)) await clear.click().catch(() => {});
@@ -316,20 +436,60 @@ function modelMatches(name, model) {
 
 async function pickModel(page, model) {
   const button = page.getByRole("button", { name: UI.modelPicker });
-  const current = oneLine(await button.innerText());
-  if (modelMatches(current, model)) return;
+  const latest = model === LATEST_IMAGE_MODEL;
+  if (!latest && modelMatches(oneLine(await button.innerText()), model)) return;
   await button.click();
   const items = page.getByRole("menuitem");
   await items.first().waitFor({ state: "visible", timeout: 5000 });
   const names = (await items.allInnerTexts()).map((n) => oneLine(n).replace(/^volume_up\s*/, ""));
-  const matches = names.map((n, i) => (modelMatches(n, model) ? i : -1)).filter((i) => i >= 0);
-  const index = matches.find((i) => !/leaving/i.test(names[i])) ?? matches[0] ?? -1;
-  if (index < 0) {
+  const index = latest
+    ? newestNanoBanana(names)
+    : names.findIndex((n) => modelMatches(n, model) && !/leaving/i.test(n));
+  const finalIndex = index >= 0 ? index : names.findIndex((n) => modelMatches(n, model));
+  const shown = oneLine(await button.innerText());
+  if (finalIndex < 0 || (latest && shown.includes(names[finalIndex]))) {
     await page.keyboard.press("Escape");
-    throw new Error(`Flow has no model called "${model}" here. It offers: ${names.join(", ")}`);
+    await clearBackdrops(page);
+    if (finalIndex < 0 && !latest) throw new Error(`Model "${model}" not found. Available here: ${names.join(", ")}`);
+    return;
   }
-  await items.nth(index).click();
+  await items.nth(finalIndex).click();
   await sleep(page, 700);
+}
+
+// Omni 1.1 Flash offers 4s/6s/8s/10s radios. Omni 1.2 Flash has a "Length" slider instead: an
+// <input type=range> that reads "Length 3 Sec" .. "Length 15 Sec" in the popover.
+async function pickDuration(page, seconds) {
+  const slider = page.getByRole("slider", { name: "Length" });
+  if (!(await visible(slider, 1500))) return pick(page, `${seconds}s`);
+  const pane = page.locator(".cdk-overlay-pane:has(.credit-cost-label)").last();
+  const read = async () => Number((await pane.innerText().catch(() => "")).match(/Length\s+(\d+)\s*Sec/i)?.[1] ?? 0);
+  let current = await read();
+  if (current === seconds) return;
+  await slider.focus().catch(() => {});
+  await page.keyboard.press("Home");
+  await sleep(page, 150);
+  current = await read();
+  if (current !== seconds) {
+    const target = Math.max(3, Math.min(15, seconds));
+    for (let i = 0; i < 20 && current !== target; i++) {
+      await page.keyboard.press(current < target ? "ArrowRight" : "ArrowLeft");
+      await sleep(page, 120);
+      current = await read();
+    }
+  }
+}
+
+// One Escape does not always shut the settings popover. Check it is gone, and try again.
+async function closeSettings(page) {
+  const popover = page.locator(".cdk-overlay-pane:has(.credit-cost-label)");
+  for (let i = 0; i < 3; i++) {
+    if (!(await popover.count())) return;
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press("Escape");
+    await sleep(page, 400);
+  }
+  if (await popover.count()) await page.getByRole("button", { name: UI.settings }).click({ timeout: 5000 }).catch(() => undefined);
 }
 
 // Applies the scene's settings and returns the price Flow itself quotes for them.
@@ -339,22 +499,22 @@ async function applySettings(page, s, job) {
   await pick(page, s.type === "image" ? "Image" : "Video");
   if (s.type === "video") await pick(page, frames ? "Frames" : "Ingredients");
   if (s.aspect_ratio) await pick(page, s.aspect_ratio);
-  if (s.model) await pickModel(page, s.model);
+  const model = s.type === "image" && LEGACY_IMAGE_MODEL.test(s.model ?? "") ? LATEST_IMAGE_MODEL : s.model;
+  if (model) await pickModel(page, model);
   if (s.type === "video" && s.resolution) await pick(page, new RegExp(`^${s.resolution}`));
   // Some models offer no length choice (Omni Flash at 360p is fixed at 8 s), so a duration is a wish, not a demand.
   if (s.type === "video" && s.duration) {
     try {
-      await pick(page, `${s.duration}s`);
+      await pickDuration(page, s.duration);
     } catch {
       addNote(job, `${s.duration}s is not offered for this model/resolution; Flow's default length was used`);
     }
   }
   await pick(page, `x${s.variants ?? 1}`);
   await sleep(page, 600);
-  const text = await page.getByRole("link", { name: UI.quote }).innerText();
+  const text = await page.getByRole("link", { name: UI.quote }).first().innerText();
   const cost = Number(text.match(/\d+/)?.[0] ?? NaN);
-  await page.keyboard.press("Escape");
-  await sleep(page, 400);
+  await closeSettings(page);
   if (Number.isNaN(cost)) throw new Error(`Could not read Flow's credit quote ("${oneLine(text)}"). Nothing was generated.`);
   return cost;
 }
@@ -1083,4 +1243,558 @@ export async function restyle(job) {
   if (balance !== undefined && after !== undefined) job.credits = balance - after;
   job.progress = undefined;
   return files;
+}
+
+export const runEdit = restyle;
+
+// ---------------------------------------------------------------- collections & agent batch
+
+export class CollectionError extends Error {}
+
+const SELECT_KEY = process.platform === "darwin" ? "Meta" : "Control";
+const MANIFESTS = join(HOME, "collections");
+const manifestFile = (name) => join(MANIFESTS, `${name.replace(/[^\w.-]+/g, "_")}.json`);
+
+function writeManifest(name, wanted) {
+  mkdirSync(MANIFESTS, { recursive: true });
+  const old = existsSync(manifestFile(name)) ? JSON.parse(readFileSync(manifestFile(name), "utf8")) : [];
+  const merged = [...old.filter((o) => !wanted.some((w) => w.id === o.id)), ...wanted];
+  writeFileSync(manifestFile(name), JSON.stringify(merged, null, 1));
+}
+
+const collectionEntry = (page, name) =>
+  page.getByRole("list", { name: "Collections" }).getByRole("button", { name, exact: true });
+
+async function ensureCollection(page, name) {
+  const entry = collectionEntry(page, name);
+  if (await visible(entry)) return entry;
+  if ((await entry.count().catch(() => 0))) {
+    await page.getByRole("button", { name: "Toggle library" }).click({ timeout: 4000 }).catch(() => {});
+    await sleep(page, 600);
+    if (await visible(entry)) return entry;
+  }
+  const create = page.getByRole("button", { name: "Create collection" });
+  if (!(await visible(create))) {
+    throw new CollectionError("Flow's left-hand menu shows no 'Create collection' button.");
+  }
+  await create.click({ timeout: 5000 });
+  const box = page.getByRole("textbox", { name: "Rename item" }).first();
+  await box.waitFor({ state: "visible", timeout: 8000 }).catch(() => {
+    throw new CollectionError("Flow made a collection but offered no name box for it.");
+  });
+  await box.fill(name);
+  await box.press("Enter");
+  await sleep(page, 1000);
+  if (!(await visible(entry))) throw new CollectionError(`The new collection "${name}" does not show in Flow's left-hand menu.`);
+  return entry;
+}
+
+async function selectClick(page, tile) {
+  await tile.scrollIntoViewIfNeeded().catch(() => {});
+  const box = await tile.boundingBox();
+  if (!box) return;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.4);
+  await sleep(page, 120);
+  await page.keyboard.down(SELECT_KEY);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.up(SELECT_KEY);
+  await sleep(page, 220);
+}
+
+const isSelected = (tile) => tile.locator(".selected").count().then((n) => n > 0, () => false);
+
+async function selectTiles(page, ids) {
+  for (const tile of await page.locator("flow-grid-tile-container:has(.selected)").all()) {
+    const id = await tile.evaluate((t) => {
+      const media = t.querySelector("img[data-media-id], video[data-media-id], img[src], video[src]");
+      return (media && (media.getAttribute("data-media-id") || media.getAttribute("src")?.match(/[0-9a-f]{8}-[0-9a-f-]{27}/)?.[0])) || null;
+    }).catch(() => null);
+    if (!id || !ids.includes(id)) await selectClick(page, tile);
+  }
+  await scrollToTop(page);
+  const left = new Set(ids);
+  let last;
+  for (let step = 0; step < 200 && left.size; step++) {
+    for (const id of [...left]) {
+      const tile = tileById(page, id);
+      if (!(await tile.count())) continue;
+      if (!(await isSelected(tile))) await selectClick(page, tile);
+      if (await isSelected(tile)) {
+        left.delete(id);
+        last = id;
+      }
+    }
+    if (!left.size) break;
+    if (!(await scrollDown(page))) break;
+    await sleep(page, 700);
+  }
+  if (last) await tileById(page, last).scrollIntoViewIfNeeded().catch(() => {});
+  return last;
+}
+
+async function dragSelectionTo(page, handle, entry) {
+  const tile = await tileById(page, handle).boundingBox();
+  const target = await entry.boundingBox();
+  if (!tile || !target) throw new CollectionError("The images or the collection were not on screen for the drag.");
+  const x = tile.x + tile.width / 2;
+  const y = tile.y + tile.height * 0.4;
+  await page.mouse.move(x, y);
+  await page.keyboard.down(SELECT_KEY);
+  await page.mouse.down();
+  await page.mouse.move(x + 8, y + 8, { steps: 4 });
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 20 });
+  await sleep(page, 500);
+  await page.mouse.up();
+  await page.keyboard.up(SELECT_KEY);
+  await sleep(page, 1500);
+}
+
+async function idsInView(page) {
+  const ids = new Set();
+  await scrollToTop(page);
+  for (let step = 0; step < 100; step++) {
+    for (const t of await readTiles(page)) if (t.id && !t.id.startsWith("title:")) ids.add(t.id);
+    if (!(await scrollDown(page))) break;
+    await sleep(page, 600);
+  }
+  return ids;
+}
+
+async function openCollection(page, name) {
+  await openGrid(page);
+  const entry = await ensureCollection(page, name);
+  await entry.click({ timeout: 5000 });
+  await page.waitForURL(/\/collection\//, { timeout: 15_000 }).catch(() => {
+    throw new CollectionError(`Flow did not open the collection "${name}".`);
+  });
+  await sleep(page, 2500);
+}
+
+async function downloadOpenCollection(page, timeoutMs) {
+  await claimDownloads(page);
+  await page.mouse.move(2, 2);
+  await scrollToTop(page);
+  await sleep(page, 600);
+  const before = downloadsNow();
+  await page.locator("flow-more-options-menu").getByRole("button", { name: "More options", exact: true }).first().click({ timeout: 8000 });
+  const item = page.getByRole("menuitem", { name: "Download collection" });
+  if (!(await visible(item, 6000))) {
+    await page.keyboard.press("Escape").catch(() => {});
+    throw new CollectionError("The collection's menu has no 'Download collection'.");
+  }
+  await item.click();
+  const zip = await awaitDownload(page, before, timeoutMs).catch(() => {
+    throw new CollectionError("Flow was asked for the collection's ZIP but no file arrived.");
+  });
+  return zip;
+}
+
+function unpackCollection(zip, dir, wanted) {
+  const work = mkdtempSync(join(tmpdir(), "flow-collection-"));
+  try {
+    const entries = unzip(zip, work);
+    const files = [];
+    const saved = new Map();
+    if (!wanted) {
+      mkdirSync(dir, { recursive: true });
+      for (const p of entries) {
+        const dest = join(dir, basename(p, extname(p)).replace(/[^\w.-]+/g, "_") + extname(p));
+        copyFileSync(p, dest);
+        files.push(dest);
+      }
+      return { files, saved };
+    }
+    const byId = new Map();
+    for (const p of entries) {
+      const tag = basename(p, extname(p)).match(/_([0-9a-f]{8})$/)?.[1];
+      if (tag) byId.set(tag, p);
+    }
+    for (const w of wanted) {
+      const p = byId.get(w.id.slice(0, 8));
+      if (!p) continue;
+      const dest = `${w.stem}${extname(p)}`;
+      copyFileSync(p, dest);
+      files.push(dest);
+      saved.set(w.id, dest);
+    }
+    return { files, saved };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+    rmSync(zip, { force: true });
+  }
+}
+
+export async function collectAndDownload(page, job, name, wanted) {
+  const ids = wanted.map((w) => w.id);
+  let inside = new Set();
+  await openGrid(page);
+  if ((await collectionEntry(page, name).count().catch(() => 0))) {
+    await openCollection(page, name);
+    inside = await idsInView(page);
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const todo = ids.filter((id) => !inside.has(id));
+    if (!todo.length) break;
+    await openGrid(page);
+    const entry = await ensureCollection(page, name);
+    if (job) job.progress = `selecting ${todo.length} image(s) for the collection`;
+    const handle = await selectTiles(page, todo);
+    if (!handle) throw new CollectionError(`None of the ${todo.length} image(s) could be selected in Flow's grid.`);
+    if (job) job.progress = `moving ${todo.length} image(s) into the collection "${name}"`;
+    await dragSelectionTo(page, handle, entry);
+    await openCollection(page, name);
+    await page.goto(page.url(), { waitUntil: "domcontentloaded" });
+    await page.locator("flow-grid-tile-container").first().waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+    await sleep(page, 2000);
+    inside = await idsInView(page);
+  }
+  const notMoved = ids.filter((id) => !inside.has(id));
+  if (notMoved.length) {
+    await openGrid(page).catch(() => {});
+    throw new CollectionError(`${notMoved.length} of ${ids.length} image(s) would not go into the collection "${name}".`);
+  }
+
+  writeManifest(name, wanted);
+  const saved = new Map();
+  let pending = wanted;
+  const here = page.url();
+  for (let attempt = 0; attempt < 4 && pending.length; attempt++) {
+    if (attempt) await sleep(page, attempt * 5000);
+    await page.goto(here, { waitUntil: "domcontentloaded" });
+    await page.locator("flow-grid-tile-container").first().waitFor({ state: "visible", timeout: 20_000 }).catch(() => {});
+    await sleep(page, 2500);
+    if (job) job.progress = `downloading the collection "${name}" as one ZIP${attempt ? ` (retry for ${pending.length} missing)` : ""}`;
+    const zip = await downloadOpenCollection(page, 60_000 + ids.length * 3000);
+    for (const [id, file] of unpackCollection(zip, "", pending).saved) saved.set(id, file);
+    pending = pending.filter((w) => !saved.has(w.id));
+  }
+  await openGrid(page).catch(() => {});
+  if (pending.length) {
+    throw new CollectionError(`The collection "${name}" was downloaded, but ${pending.length} of ${ids.length} image(s) were missing from the ZIP.`);
+  }
+  return saved;
+}
+
+export async function downloadCollection(name, dir) {
+  const page = await requireProject();
+  await openCollection(page, name);
+  await page.goto(page.url(), { waitUntil: "domcontentloaded" });
+  await sleep(page, 3000);
+  const zip = await downloadOpenCollection(page, 300_000);
+  const manifest = existsSync(manifestFile(name)) ? JSON.parse(readFileSync(manifestFile(name), "utf8")) : undefined;
+  const out = unpackCollection(zip, dir, manifest);
+  await openGrid(page).catch(() => {});
+  return out.files;
+}
+
+const STOP_WORDS = new Set("the and with from into over under that this then than are was for her his its their onto next near across wide shot close scene image".split(" "));
+const words = (text) => new Set(text.toLowerCase().match(/[a-z0-9']{3,}/g)?.filter((w) => !STOP_WORDS.has(w)) ?? []);
+
+export function matchScenes(scenes, prompts) {
+  const all = scenes.map(words);
+  const count = new Map();
+  for (const ws of all) for (const w of ws) count.set(w, (count.get(w) ?? 0) + 1);
+  const common = (w) => scenes.length > 2 && (count.get(w) ?? 0) >= Math.max(2, Math.ceil(scenes.length * 0.6));
+  const sceneWords = all.map((ws) => {
+    const own = new Set([...ws].filter((w) => !common(w)));
+    return own.size >= 3 ? own : ws;
+  });
+  const pairs = [];
+  prompts.forEach((prompt, tile) => {
+    const have = words(prompt);
+    sceneWords.forEach((want, scene) => {
+      const hit = [...want].filter((w) => have.has(w)).length;
+      pairs.push({ scene, tile, score: want.size ? hit / want.size : 0 });
+    });
+  });
+  pairs.sort((x, y) => y.score - x.score);
+  const out = scenes.map(() => []);
+  const usedTiles = new Set();
+  for (const firstPass of [true, false]) {
+    for (const { scene, tile, score } of pairs) {
+      if (score < 0.3 || usedTiles.has(tile) || (firstPass && out[scene].length)) continue;
+      out[scene].push(tile);
+      usedTiles.add(tile);
+    }
+  }
+  return out;
+}
+
+const AGENT_CHUNK = 20;
+
+export async function runAgentBatch(job) {
+  const page = await requireProject();
+  const s = job.params;
+  const scenes = s.agent_scenes;
+
+  await openGrid(page);
+  const files = [];
+  const done = new Set();
+  const firstNumber = Number(s.file_stem.match(/\d+/)?.[0] ?? 1);
+  const numberOf = (i) => s.agent_numbers?.[i] ?? firstNumber + i;
+  let agentProblem = "";
+  let collectionProblem = "";
+  const collectionName = `${safeName(basename(s.output_dir))}-${job.id}`;
+
+  try {
+    if (s.agent_refs?.length && !s.agent_ref_assets?.length) {
+      await setAgentMode(page, false);
+      const assets = [];
+      for (const [k, r] of s.agent_refs.entries()) {
+        job.progress = `uploading reference ${k + 1} of ${s.agent_refs.length} (${r.name})`;
+        const label = r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || `ref${k + 1}`;
+        assets.push(await provide(page, job, r.image, label));
+      }
+      s.agent_ref_assets = assets;
+    }
+    job.progress = "switching Agent mode on";
+    await setAgentMode(page, true);
+    job.progress = "setting agent to generate without asking";
+    await setAgentSettings(page, "Never", s.aspect_ratio ?? "16:9");
+
+    for (let round = 0; round < 3; round++) {
+      const todo = scenes.map((_, i) => i).filter((i) => !done.has(i));
+      if (!todo.length) break;
+      for (let c = 0; c < todo.length; c += AGENT_CHUNK) {
+        const chunk = todo.slice(c, c + AGENT_CHUNK);
+        job.progress = `asking agent for scenes ${numberOf(chunk[0])}-${numberOf(chunk[chunk.length - 1])}`;
+        const seenBefore = await scanGrid(page);
+        const before = new Set(seenBefore.map((a) => a.id).filter(Boolean));
+        const beforeNames = new Set(seenBefore.filter((a) => !a.id).map((a) => a.name));
+        await scrollToTop(page);
+
+        const clear = page.getByRole("button", { name: UI.clearPrompt });
+        if (await visible(clear)) await clear.click();
+
+        const refs = s.agent_refs ?? [];
+        const assets = s.agent_ref_assets ?? [];
+        if (refs.length) {
+          for (const [k, name] of assets.entries()) {
+            await attachAsset(page, name);
+            await sleep(page, 700);
+          }
+        }
+
+        const script = chunk
+          .map((i) => {
+            const uses = s.agent_scene_refs?.[i];
+            const tag = !refs.length || !uses ? "" : uses.length ? ` (use references: ${uses.join(", ")})` : " (no reference)";
+            return `Scene ${numberOf(i)}${tag}: ${scenes[i].replace(/\s*\n+\s*/g, " ").trim()}`;
+          })
+          .join(" ");
+        const legend = refs.length
+          ? ` The ${refs.length} attached image(s) are references: ${refs.map((r, k) => `${assets[k] ?? `image ${k + 1}`} is ${r.name}`).join("; ")}. ` +
+            `Whenever a scene shows one of them, keep it exactly as it looks in its reference, but stage each scene as described.`
+          : "";
+        const ask = `Generate exactly ${chunk.length} separate images, one image per scene, in scene order. Images only, never video. ${s.aspect_ratio ?? "16:9"} aspect ratio. Do not ask questions, generate them now.${legend} ${script}`;
+
+        await page.locator(UI.promptBox).first().click();
+        await page.keyboard.insertText(ask);
+        await sleep(page, 800);
+        const start = page.getByRole("button", { name: UI.start });
+        if (!(await start.isEnabled())) throw new Error("Flow's agent did not accept the script.");
+        await start.click();
+
+        const deadline = Date.now() + (3 * 60_000 + chunk.length * 30_000);
+        const stop = page.getByRole("button", { name: "Stop", exact: true });
+        let idleSince = 0;
+        for (;;) {
+          await sleep(page, 3000);
+          const main = await page.locator("main").first().innerText();
+          const pending = main.match(/\d+%/g) ?? [];
+          const working = pending.length > 0 || (await visible(stop));
+          job.progress = working ? (pending.length ? `${pending.length} rendering` : "the agent is working") : "the agent has finished";
+          if (working) idleSince = 0;
+          else if (!idleSince) idleSince = Date.now();
+          else if (Date.now() - idleSince > 8000) break;
+          if (Date.now() > deadline) {
+            if (await visible(stop)) await stop.click().catch(() => {});
+            await sleep(page, 2000);
+            break;
+          }
+        }
+
+        const fresh = (await scanGrid(page)).filter((t) => t.id && !before.has(t.id) && !beforeNames.has(t.name) && t.kind === "image");
+        if (!fresh.length) {
+          if (!done.size) agentProblem = "agent drew nothing for this request.";
+          break;
+        }
+
+        const prompts = [];
+        for (const [k, tile] of fresh.entries()) {
+          job.progress = `matching image ${k + 1} of ${fresh.length} to its scene`;
+          const el = tileById(page, tile.id);
+          await el.scrollIntoViewIfNeeded();
+          await el.hover();
+          await el.getByRole("button", { name: "Reuse prompt" }).click();
+          await sleep(page, 900);
+          prompts.push(await page.locator(UI.promptBox).first().innerText());
+        }
+        await closeAgentSession(page);
+
+        const assigned = matchScenes(chunk.map((i) => scenes[i]), prompts);
+        mkdirSync(s.output_dir, { recursive: true });
+        const wanted = [];
+        for (const [n, tileIndexes] of assigned.entries()) {
+          const sceneIndex = chunk[n];
+          if (!tileIndexes.length) continue;
+          for (const [v, tileIndex] of tileIndexes.entries()) {
+            wanted.push({ scene: sceneIndex, id: fresh[tileIndex].id, stem: join(s.output_dir, `scene-${String(numberOf(sceneIndex)).padStart(2, "0")}${v ? `-v${v + 1}` : ""}`) });
+          }
+        }
+
+        if ((s.download_quality ?? "original") === "original" && wanted.length) {
+          const saved = await collectAndDownload(page, job, collectionName, wanted);
+          files.push(...saved.values());
+        } else {
+          for (const w of wanted) {
+            job.progress = `downloading scene ${numberOf(w.scene)}`;
+            files.push(...(await downloadResult(page, w.id, w.stem, s.download_quality ?? "original")));
+          }
+        }
+        for (const scene of new Set(wanted.map((w) => w.scene))) done.add(scene);
+      }
+    }
+  } catch (err) {
+    if (err instanceof CollectionError) collectionProblem = err.message;
+    else agentProblem = err.message;
+  } finally {
+    job.progress = "restoring agent settings";
+    await openGrid(page).catch(() => {});
+    await closeAgentSession(page).catch(() => {});
+    await setAgentMode(page, true).catch(() => {});
+    await setAgentSettings(page, "Always").catch(() => {});
+    await setAgentMode(page, false).catch(() => {});
+  }
+
+  if (agentProblem && !done.size) {
+    throw new Error(`Flow's agent could not run this batch: ${agentProblem}`);
+  }
+  if (collectionProblem) {
+    throw new Error(`${collectionProblem} Collection name: "${collectionName}". Files saved so far: ${files.length}.`);
+  }
+
+  job.progress = undefined;
+  return files;
+}
+
+// ---------------------------------------------------------------- continue shot
+
+export async function runContinue(job) {
+  const page = await requireProject();
+  const s = job.params;
+  const balance = await readCredits(page).catch(() => undefined);
+
+  await openGrid(page);
+  const wanted = s.continue_from.toLowerCase();
+  const matches = (a) => a.kind === "video" && a.name.toLowerCase().startsWith(wanted);
+  const source = (await scanGrid(page, (assets) => assets.some(matches))).find(matches);
+  if (!source) throw new Error(`No video whose title starts with "${s.continue_from}".`);
+
+  try {
+    job.progress = "saving the last frame";
+    const tile = assetTile(page, source);
+    await hover(page, tile);
+    await tile.click();
+    await page.waitForURL(/\/edit\//, { timeout: 30_000 });
+    await sleep(page, 4000);
+    await page.getByRole("button", { name: "Skip to next clip" }).click();
+    await sleep(page, 2500);
+    await page.getByRole("button", { name: "Save frame" }).click();
+    await sleep(page, 4500);
+    await page.getByRole("button", { name: UI.back }).click();
+    await sleep(page, 3500);
+    await openGrid(page);
+
+    job.progress = "loading frame into composer";
+    const frame = page.locator(`flow-grid-tile-container[aria-label="${`Saved frame from ${source.name}`.replace(/"/g, '\\"')}"]`).first();
+    await frame.waitFor({ state: "visible", timeout: 30_000 });
+    await hover(page, frame);
+    await frame.getByRole("button", { name: UI.more }).click();
+    await sleep(page, 1500);
+    await page.getByRole("menuitem", { name: "Animate", exact: true }).click();
+    await sleep(page, 3500);
+    await setAgentMode(page, true);
+
+    for (const name of s.continue_mode === "likeness" ? (s.attach ?? []) : []) {
+      await attachAsset(page, name);
+      await sleep(page, 1200);
+    }
+
+    await setAgentSettings(page, "Never", s.aspect_ratio ?? "16:9");
+    const cast = (s.attach ?? []).join(" and ");
+    const exact = s.continue_mode !== "likeness";
+    await typePrompt(
+      page,
+      (exact
+        ? `Use I2V, Flow's first frame animation tool. The attached frame is the FIRST FRAME of this clip: begin exactly on it, with the same framing, lighting, colours, wardrobe and set, and continue from there with no cut. Do not use any other reference.`
+        : `Use R2V, reference-to-video, with the attached frame and ${cast || "the attached reference"} both as references, so the look and person stay consistent through the clip. Open as close to the attached frame as you can.`) +
+        ` ${s.prompt}`,
+    );
+
+    const before = new Set((await readTiles(page)).map((t) => t.id).filter(Boolean));
+    job.progress = "generating";
+    await page.getByRole("button", { name: UI.start }).click();
+
+    for (let i = 0; i < 12; i++) {
+      await sleep(page, 5000);
+      const asking = await page.evaluate(() => /Would you like to|which you prefer|I2V|R2V/i.test(document.body.innerText));
+      const working = await page.evaluate(() => /\d{1,3}%/.test(document.body.innerText));
+      if (working) break;
+      if (!asking) continue;
+      job.progress = "answering agent question";
+      await typePrompt(
+        page,
+        exact
+          ? "Use I2V, first frame animation. Start exactly on that frame and continue from it with no cut."
+          : "Use R2V, reference-to-video, using both attached references so the person stays consistent.",
+      );
+      await page.keyboard.press("Enter");
+      await sleep(page, 6000);
+      break;
+    }
+
+    const [id] = await waitForResults(page, before, 1, VIDEO_TIMEOUT, job, "video");
+    mkdirSync(s.output_dir, { recursive: true });
+    const files = await downloadResult(page, id, join(s.output_dir, s.file_stem), s.download_quality);
+    const after = await readCredits(page).catch(() => undefined);
+    if (balance !== undefined && after !== undefined) job.credits = balance - after;
+    job.progress = undefined;
+    return files;
+  } finally {
+    await closeAgentSession(page).catch(() => {});
+    await sleep(page, 1500);
+    await openGrid(page).catch(() => {});
+    await setAgentSettings(page, "Always").catch(() => {});
+    await setAgentMode(page, false).catch(() => {});
+    const clear = page.getByRole("button", { name: UI.clearPrompt });
+    if (await visible(clear)) await clear.click().catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------- project creation
+
+export async function createProject(title) {
+  const page = await getFlowPage();
+  const inEng = (u) => (/hl=en/.test(u) ? u : u.includes("?") ? `${u}&hl=en` : `${u}?hl=en`);
+  await page.goto(inEng("https://flow.google.com/"), { waitUntil: "domcontentloaded" });
+  const button = page.getByRole("button", { name: /new project/i }).first();
+  await button.waitFor({ state: "visible", timeout: 30_000 }).catch(() => {
+    throw new Error("Flow's home page shows no 'New project' button. Check the Flow window is signed in.");
+  });
+  await button.click();
+  await page.waitForURL(/\/project\/[0-9a-f-]{36}/, { timeout: 30_000 }).catch(() => {
+    throw new Error("Pressed 'New project' but Flow did not open a project within 30 s.");
+  });
+  const id = page.url().match(/\/project\/([0-9a-f-]{36})/)[1];
+  const name = page.getByRole("textbox", { name: "Editable text" }).first();
+  await name.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
+  if (title?.trim()) {
+    await name.fill(title.trim()).catch(() => undefined);
+    await name.press("Enter").catch(() => undefined);
+    await sleep(page, 1200);
+  }
+  const shown = (await name.inputValue().catch(() => "")) || title || "";
+  return { id, url: `https://flow.google.com/project/${id}`, title: shown };
 }
