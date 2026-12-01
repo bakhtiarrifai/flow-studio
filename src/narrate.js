@@ -19,22 +19,30 @@ export const GOOGLE_VOICES = Object.entries({
   Sadaltager: "knowledgeable", Sulafat: "warm",
 }).map(([name, description]) => ({ name, description }));
 
+// Google has issued keys in more than one format (AIza…, AQ.… and newer), so the format check only rejects what is
+// plainly not a key: spaces, too short, or an unfilled placeholder. Google itself decides whether a key works.
+const PLACEHOLDER = /^(YOUR|PASTE|<|\$)|KEY_HERE|EXAMPLE_?KEY|^(GEMINI|GOOGLE)_API_KEY$/i;
+const looksLikeKey = (key) => key.length >= 20 && key.length <= 2048 && !/\s/.test(key) && !PLACEHOLDER.test(key);
+
 export function googleKey() {
   const key = (process.env.GEMINI_API_KEY ?? (existsSync(KEY_FILE) ? readFileSync(KEY_FILE, "utf8") : "")).trim();
-  if (!key || key.length < 20 || /^(YOUR|PASTE|<|\$)/i.test(key) || /_KEY|KEY_HERE|EXAMPLE/i.test(key)) return undefined;
-  return key;
+  return looksLikeKey(key) ? key : undefined;
 }
 
 // The key comes from the panel and goes straight to a file only this user can read; it never passes through a chat.
 // Google is asked to accept it before anything is written, so a typo cannot replace a key that works.
 export async function saveGoogleKey(raw) {
   const key = String(raw).trim();
-  if (!/^[A-Za-z0-9._~+/=-]{20,512}$/.test(key) || /^(YOUR|PASTE|<|\$)/i.test(key) || /_KEY|KEY_HERE|EXAMPLE/i.test(key)) {
-    throw new Error("That does not look like a Google AI Studio key. Copy the whole key from aistudio.google.com/apikey, with no spaces.");
+  if (!looksLikeKey(key)) {
+    throw new Error("That does not look like a Google AI Studio key (one piece of at least 20 characters, no spaces). Copy the whole key from aistudio.google.com/apikey.");
   }
   const res = await fetch(`${API}?pageSize=1`, { headers: { "x-goog-api-key": key } }).catch(() => null);
   if (!res) throw new Error("Could not reach Google to check the key. Check the connection and try again.");
-  if (!res.ok) throw new Error("Google did not accept that key. Copy it again from aistudio.google.com/apikey. Any key saved earlier is unchanged.");
+  if (!res.ok) {
+    // Show Google's own reason (invalid key, API not enabled on the key's project, key restricted, ...).
+    const why = (await res.json().catch(() => ({})))?.error?.message;
+    throw new Error(`Google did not accept that key (${res.status}${why ? `: ${why}` : ""}). Any key saved earlier is unchanged.`);
+  }
   mkdirSync(HOME, { recursive: true });
   writeFileSync(KEY_FILE, key, { mode: 0o600 });
   chmodSync(KEY_FILE, 0o600);
